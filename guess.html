@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guess the Number</title>
+<meta name="claude:search" content="A number guessing game. The player gets 6 attempts to find a secret number from 1 to 100, with higher or lower hints after each guess. Simple, colorful, works on phones.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f3efe6;--ink:#1d2b2a;--card:#fffdf8;--line:#d9d2c0;--accent:#1f7a6d;--hot:#c8452f;--cold:#2e5fa8;--dot:#d9d2c0;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#14201f;--ink:#eef3ef;--card:#1c2c2a;--line:#33504d;--accent:#4fc3af;--hot:#ff8467;--cold:#7fa8ee;--dot:#33504d;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#14201f;--ink:#eef3ef;--card:#1c2c2a;--line:#33504d;--accent:#4fc3af;--hot:#ff8467;--cold:#7fa8ee;--dot:#33504d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;min-height:100vh;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:420px}
+h1{font-size:2rem;margin:8px 0 4px;line-height:1.1}
+p.sub{margin:0 0 20px;font-family:system-ui,sans-serif;opacity:.75}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.dots{display:flex;gap:8px;margin-bottom:16px}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--dot)}
+.dot.used{background:var(--ink);opacity:.8}
+#msg{font-size:1.5rem;min-height:2.2em;margin:0 0 14px;line-height:1.25}
+#msg.high{color:var(--hot)}#msg.low{color:var(--cold)}#msg.win{color:var(--accent)}
+.row{display:flex;gap:10px}
+input{flex:1;min-width:0;font:inherit;font-size:1.4rem;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-family:system-ui,sans-serif;font-size:1.05rem;font-weight:600;padding:12px 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:2px solid var(--line);width:100%;margin-top:14px}
+button:disabled{opacity:.5;cursor:default}
+#hist{margin:16px 0 0;padding:0;list-style:none;font-family:system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:8px}
+#hist li{padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:.95rem}
+#hist li.high{color:var(--hot)}#hist li.low{color:var(--cold)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Guess the number</h1>
+  <p class="sub">I'm thinking of a number from 1 to 100. You have 6 attempts.</p>
+  <div class="card">
+    <div class="dots" id="dots" aria-label="Attempts used"></div>
+    <p id="msg" aria-live="polite">Make your first guess.</p>
+    <div class="row" id="inputRow">
+      <input id="guess" type="number" inputmode="numeric" min="1" max="100" placeholder="1–100" aria-label="Your guess">
+      <button id="go">Guess</button>
+    </div>
+    <ul id="hist"></ul>
+    <button class="alt" id="again" hidden>Play again</button>
+  </div>
+</main>
+<script>
+(function(){
+  var MAX=6, secret, used, over;
+  var dots=document.getElementById('dots'), msg=document.getElementById('msg'),
+      input=document.getElementById('guess'), go=document.getElementById('go'),
+      hist=document.getElementById('hist'), again=document.getElementById('again'),
+      row=document.getElementById('inputRow');
+
+  function drawDots(){
+    dots.innerHTML='';
+    for(var i=0;i<MAX;i++){
+      var d=document.createElement('span');
+      d.className='dot'+(i<used?' used':'');
+      dots.appendChild(d);
+    }
+  }
+  function say(t,c){msg.textContent=t;msg.className=c||''}
+  function start(){
+    secret=Math.floor(Math.random()*100)+1;
+    used=0;over=false;
+    hist.innerHTML='';
+    again.hidden=true;row.hidden=false;
+    input.value='';
+    say('Make your first guess.');
+    drawDots();
+    input.focus();
+  }
+  function finish(){
+    over=true;row.hidden=true;again.hidden=false;again.focus();
+  }
+  function guess(){
+    if(over)return;
+    var g=parseInt(input.value,10);
+    if(isNaN(g)||g<1||g>100){say('Enter a whole number from 1 to 100.');input.focus();return}
+    used++;drawDots();
+    var li=document.createElement('li');
+    if(g===secret){
+      li.textContent=g+' ✓';hist.appendChild(li);
+      say('Correct! You got it in '+used+(used===1?' attempt.':' attempts.'),'win');
+      finish();return;
+    }
+    var high=g>secret;
+    li.textContent=g+(high?' ↓':' ↑');li.className=high?'high':'low';
+    hist.appendChild(li);
+    if(used>=MAX){
+      say('Game over. The number was '+secret+'.');
+      finish();return;
+    }
+    say((high?'Too high. ':'Too low. ')+(MAX-used)+' left.',high?'high':'low');
+    input.value='';input.focus();
+  }
+  go.addEventListener('click',guess);
+  input.addEventListener('keydown',function(e){if(e.key==='Enter')guess()});
+  again.addEventListener('click',start);
+  start();
+})();
+</script>
+</body>
+</html>
